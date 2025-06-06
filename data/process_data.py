@@ -39,6 +39,13 @@ def get_rid_outliers(df, MIN_PERCENTILE=0.01, MAX_PERCENTILE=0.99):
         df_winsorized[col] = winsorize(df[col], limits=[MIN_PERCENTILE, 1 - MAX_PERCENTILE])
     return df_winsorized
 
+def shift(returns):
+    returns['ret'] = returns.sort_values(['cusip', 'year', 'quarter']) \
+                             .groupby('cusip')['ret'] \
+                             .shift(1)
+    return returns
+
+
 
 
 def get_clean_data():
@@ -52,6 +59,7 @@ def get_clean_data():
     
     #We first keep data shared by the three datasets before cleaning
     small_ret = load_returns()
+    small_ret = shift(small_ret).dropna()
     small_compstat, small_ret = keep_mathcing_data(small_compstat, small_ret, 'cusip')
 
     conversation = load_earning_calls()
