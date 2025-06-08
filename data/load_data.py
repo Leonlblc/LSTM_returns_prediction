@@ -1,7 +1,7 @@
 import pandas as pd
 import numpy as np
 
-STARTDATE = '2020-06-01'
+STARTDATE = '2010-01-04'
 
 
 def load_returns(path='targets/monthly_crsp.csv'):
