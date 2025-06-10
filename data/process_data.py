@@ -3,7 +3,8 @@ import numpy as np
 from data.load_data import load_compustat,  load_earning_calls, load_returns
 from scipy.stats.mstats import winsorize
 
-def keep_mathcing_data(df1, df2, id):
+def keep_matching_data(df1, df2, id):
+    ''' keep only data shared by two datasets, matching date, quarter and id (gvkey or cusip)'''
     df1 = df1.set_index([id,'year', 'quarter'])
     df2 = df2.set_index([id,'year', 'quarter'])
     df1 = df1.loc[list(set(df1.index) & set(df2.index))]
@@ -26,6 +27,7 @@ def fill_missing(data):
 
 
 def clean_compustat_data(small_compstat, threshold = 0.9):
+    ''' Drop columns with more that 100*threshold% NaN, constant columns and fill with forard fill'''
     small_compstat = small_compstat.set_index(['gvkey', 'cusip', 'year', 'quarter']).dropna(axis = 1, thresh = threshold*small_compstat.shape[0])
     small_compstat = small_compstat.loc[:, small_compstat.nunique(dropna=True) > 1]
     small_compstat = fill_missing(small_compstat).dropna().reset_index()
@@ -34,12 +36,14 @@ def clean_compustat_data(small_compstat, threshold = 0.9):
 
 
 def get_rid_outliers(df, MIN_PERCENTILE=0.01, MAX_PERCENTILE=0.99):
+    '''Get rid of outliers using winsorization'''
     df_winsorized = df.copy()
     for col in df.columns:
         df_winsorized[col] = winsorize(df[col], limits=[MIN_PERCENTILE, 1 - MAX_PERCENTILE])
     return df_winsorized
 
 def shift(returns):
+    '''Shift return of one quarter, stock by stock'''
     returns['ret'] = returns.sort_values(['cusip', 'year', 'quarter']) \
                              .groupby('cusip')['ret'] \
                              .shift(1)
@@ -49,6 +53,7 @@ def shift(returns):
 
 
 def get_clean_data():
+    ''' get compustat, returns and earning calls cleaned data with matching indices'''
     small_compstat = load_compustat()
     
     #fyr represents the month that define the fiscal year, we might have couple entries for same date if firm has changed its fiscal year at some point
@@ -60,17 +65,17 @@ def get_clean_data():
     #We first keep data shared by the three datasets before cleaning
     small_ret = load_returns()
     small_ret = shift(small_ret).dropna()
-    small_compstat, small_ret = keep_mathcing_data(small_compstat, small_ret, 'cusip')
+    small_compstat, small_ret = keep_matching_data(small_compstat, small_ret, 'cusip')
 
     conversation = load_earning_calls()
-    small_compstat, conversation = keep_mathcing_data(small_compstat, conversation, 'gvkey')
+    small_compstat, conversation = keep_matching_data(small_compstat, conversation, 'gvkey')
 
     small_compstat = clean_compustat_data(small_compstat)
     
 
     #keeping only data not thrown away when cleaning
-    small_compstat, small_ret = keep_mathcing_data(small_compstat, small_ret, 'cusip')
-    small_compstat, conversation = keep_mathcing_data(small_compstat, conversation, 'gvkey')
+    small_compstat, small_ret = keep_matching_data(small_compstat, small_ret, 'cusip')
+    small_compstat, conversation = keep_matching_data(small_compstat, conversation, 'gvkey')
 
     small_compstat = get_rid_outliers(small_compstat.set_index(['cusip', 'gvkey', 'year', 'quarter'])).reset_index()
     small_ret = get_rid_outliers(small_ret.set_index(['cusip', 'year', 'quarter'])).reset_index()
