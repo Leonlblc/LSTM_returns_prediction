@@ -1,5 +1,7 @@
 import pandas as pd
 import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
 from sklearn.decomposition import PCA
 from data.process_data import get_clean_data
 
@@ -38,10 +40,31 @@ def transform_PCA(X_train, X_test, variance_threshold=0.95):
     # Standardize
     X_train_scaled = (X_train.drop(columns=index_cols) - X_train.drop(columns=index_cols).mean()) / X_train.drop(columns=index_cols).std()
     X_test_scaled = (X_test.drop(columns=index_cols) - X_train.drop(columns=index_cols).mean()) / X_train.drop(columns=index_cols).std()
+    
+    corr_matrix = X_train_scaled.corr()
+    plt.figure(figsize=(12, 10))
+    sns.heatmap(corr_matrix, cmap='coolwarm', center=0, square=True)
+    plt.title("Correlation matrix of cleaned firm characteristics (before PCA)")
+    plt.tight_layout()
+    plt.savefig("plots/corr_matrix.png", dpi=300)
+    plt.close()
+    
 
     # Fit PCA and transform
     X_train_pca = pca.fit_transform(X_train_scaled)
     X_test_pca = pca.transform(X_test_scaled)
+    
+    explained_var_ratio = np.cumsum(pca.explained_variance_ratio_)
+
+    plt.figure(figsize=(8, 6))
+    plt.plot(np.arange(1, len(explained_var_ratio) + 1), explained_var_ratio, marker='o')
+    plt.xlabel("Number of principal components")
+    plt.ylabel("Cumulative explained variance")
+    plt.title("Cumulative explained variance ratio of PCA components")
+    plt.grid(True)
+    plt.tight_layout()
+    plt.savefig("plots/pca_explained_var.png", dpi=300)
+    plt.close()
 
     # Return as DataFrame with index columns
     X_train_pca_df = pd.DataFrame(X_train_pca, index=X_train.index)
